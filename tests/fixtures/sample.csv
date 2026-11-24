@@ -1,0 +1,11 @@
+date,sales,category,product,quantity
+2025-01-02,1250.50,Electronics,Laptop,2
+2025-01-03,450.00,Office,Supplies,5
+2025-01-04,820.25,Electronics,Monitor,3
+2025-01-05,300.00,Office,Chairs,2
+2025-01-06,1500.00,Electronics,Laptop,3
+2025-01-07,200.75,Office,Supplies,4
+2025-01-08,980.00,Electronics,Monitor,4
+2025-01-09,150.00,Accessories,Mouse,6
+2025-01-10,275.50,Accessories,Keyboard,5
+2025-01-11,600.00,Office,Chairs,4

@@ -1,0 +1,8 @@
+student_id,name,department,age,gpa,enrolled_on,passed
+1,Aisha,CSE,19,8.4,2024-08-01,True
+2,Bilal,ECE,20,7.1,2024-08-01,True
+3,Chaman,CSE,19,,2024-08-02,True
+4,Danish,Civil,21,5.9,2024-08-03,False
+5,Eman,ECE,20,9.1,2024-08-03,True
+6,Farhan,CSE,22,6.5,2024-08-05,True
+6,Farhan,CSE,22,6.5,2024-08-05,True
