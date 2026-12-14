@@ -12,7 +12,6 @@ MAX_FILE_SIZE_MB = 50
 # Tried in order. latin-1 accepts any byte, so it is the last resort.
 ENCODINGS = ("utf-8-sig", "cp1252", "latin-1")
 
-
 def load_csv(path) -> pd.DataFrame:
     """Read a CSV file and return it as a DataFrame."""
     path = Path(path)
