@@ -1,126 +1,201 @@
-# Data Analysis Dashboard
+# CSV Data Explorer
 
-Analyze any CSV dataset with a shared Python pipeline that cleans data,
-profiles columns, creates charts, and reports explainable insights. Use it
-from the command line or the Streamlit web interface. Column names and
-business domains are not predefined.
+A general-purpose CSV analysis dashboard for exploring data without assuming
+fixed column names or a particular business domain. It provides a local
+Streamlit interface and a command-line tool, both powered by the same
+cleaning, profiling, charting, and insight pipeline.
 
-## Setup
+## Contents
 
-Python 3.11 or 3.12 is supported. Create an environment and install the
-project:
+- [Features](#features)
+- [Requirements and installation](#requirements-and-installation)
+- [Run the dashboard](#run-the-dashboard)
+- [Use the command line](#use-the-command-line)
+- [How analysis works](#how-analysis-works)
+- [Project structure](#project-structure)
+- [Development and tests](#development-and-tests)
+- [Limitations](#limitations)
+
+## Features
+
+- Load CSV files with common delimiter and text-encoding fallbacks.
+- Search, filter, paginate, and choose visible columns in the data table.
+- Clean column names and text whitespace, remove fully empty rows and columns,
+  and convert columns to numeric or date types when all non-empty values can
+  be converted.
+- Review missing values, duplicate rows, column profiles, numeric statistics,
+  correlations, and plain-language insights.
+- Keep duplicate rows by default, or remove exact duplicates with an explicit
+  option. The dashboard keeps the uploaded table visible and adds a separate
+  **Deduplicated** table when duplicate removal is enabled.
+- Explore automatic charts or select a suitable chart type: bar, histogram,
+  pie, donut, line, area, and correlation heatmap.
+- Add a rolling-average line to eligible time-series charts to make trends
+  easier to see.
+- Export cleaned CSV data and reports as text or JSON. Formula-like text in CSV
+  exports is prefixed safely by default; numeric values are unchanged.
+
+## Requirements and installation
+
+- Python 3.11 or 3.12
+- pip
+
+Create and activate a virtual environment, then install the project with its
+web and development dependencies:
 
 ```bash
 python -m venv .venv
+
+# macOS / Linux
 source .venv/bin/activate
+
+# Windows PowerShell (run instead of the command above)
+.venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev,web]"
+```
+
+If you only need the command-line tool, install the development extra without
+the web extra:
+
+```bash
 python -m pip install -e ".[dev]"
 ```
 
-For the web interface, install the optional extra:
+## Run the dashboard
 
-```bash
-python -m pip install -e ".[web]"
-```
-
-On Windows, activate the environment with `.venv\Scripts\activate`.
-
-## Use the command line
-
-```bash
-data-dashboard path/to/data.csv
-data-dashboard path/to/data.csv --output results/
-data-dashboard path/to/data.csv --output results/ --charts --rolling-window 7 --json
-```
-
-The report includes data-quality counts, inferred column profiles,
-correlations when available, and plain-language insights. Use
-`python -m dashboard.cli path/to/data.csv` if the console command is not on
-your `PATH`.
-
-| Option | Effect |
-|---|---|
-| `--remove-duplicates` | Remove exact duplicate rows; otherwise report and keep them |
-| `--output DIR` | Save `cleaned.csv` and `report.txt` |
-| `--charts` | Save PNG charts in `DIR/charts/`; requires `--output` |
-| `--rolling-window N` | Overlay a rolling mean on time-series charts; `N` must be at least 2 |
-| `--json` | Save a JSON-safe `report.json`; requires `--output` |
-
-CSV exports prefix formula-like text cells (`=`, `+`, `-`, `@`) with an
-apostrophe by default. Numeric values are not changed.
-
-## Use the web interface
+From the project directory, with the virtual environment activated:
 
 ```bash
 streamlit run src/dashboard/interfaces/streamlit_app.py
 ```
 
-Upload a CSV, review quality metrics, column details, charts, and insights, or
-download the cleaned CSV. Raw rows are hidden unless the data-preview option
-is selected. The preview is limited to the first 50 rows.
+Open the local address printed by Streamlit (usually
+`http://localhost:8501`) in your browser. The app processes the uploaded CSV
+in the local Streamlit process and accepts files up to 50 MB.
 
-## How column types are detected
+### Dashboard tabs
 
-Text columns are converted only when all non-empty values parse as the same
-type. Otherwise, their text is retained. Type checks are applied in this
-order:
-
-| Kind | Detection |
+| Tab | What it shows |
 |---|---|
-| Boolean | Pandas reads the column as boolean |
-| Numeric | Pandas reads the column as numeric, or all text values convert to numeric |
-| Date | All non-empty text values parse as dates |
-| Categorical | At most 20 distinct non-empty values, with at least one repeated value |
-| Text | Any remaining text column |
+| **Table** | Uploaded rows with search, filters, pagination, and column visibility controls |
+| **Deduplicated** | Cleaned rows after duplicate removal; appears when **Remove exact duplicate rows** is enabled |
+| **JSON Tree** | A preview of the first 100 cleaned records |
+| **Chart** | Automatic charts or a user-selected chart type, when supported by the columns |
+| **Statistics** | Numeric summaries, correlations, and generated insights |
+| **Schema** | Detected column types, missing values, and duplicate counts |
+| **Raw** | A preview of the first 50 rows loaded from the CSV |
 
-The cleaner trims surrounding text whitespace, normalizes column names,
-removes fully empty rows and columns, and reports missing values. It never
-fills missing cells. Duplicate rows are retained unless explicitly removed.
+Chart options depend on the dataset. For example, line and area charts require
+a date column and a numeric column. Pie and donut charts show the most frequent
+categories and group the remaining categories as **Other**.
 
-## Explainable insight rules
+**Time-series smoothing** overlays a rolling mean; it does not change the
+underlying table or exported data. Its window is the number of date
+observations included in each average. Repeated rows for the same date are
+averaged first.
 
-Insights use fixed, documented rules rather than machine learning:
+## Use the command line
+
+The `data-dashboard` command is installed with the package:
+
+```bash
+data-dashboard path/to/data.csv
+data-dashboard path/to/data.csv --output results/
+data-dashboard path/to/data.csv --output results/ --remove-duplicates --charts --rolling-window 7 --json
+```
+
+The report is printed to the terminal. When `--output` is supplied, the tool
+also writes `cleaned.csv` and `report.txt` to that directory.
+
+| Option | Description |
+|---|---|
+| `--remove-duplicates` | Remove exact duplicate rows; otherwise report and keep them |
+| `--output DIR` | Save the cleaned CSV and text report to `DIR` |
+| `--charts` | Save automatically generated PNG charts under `DIR/charts/`; requires `--output` |
+| `--rolling-window N` | Add a rolling mean to eligible time-series charts; `N` must be at least 2 |
+| `--json` | Also save a JSON report as `DIR/report.json`; requires `--output` |
+
+If the console command is not on your `PATH`, run the module instead:
+
+```bash
+python -m dashboard.cli path/to/data.csv
+```
+
+## How analysis works
+
+### Cleaning and type detection
+
+The cleaning pipeline does not modify the input DataFrame. It normalizes column
+names, trims surrounding whitespace in text cells, treats blank text as
+missing, removes fully empty rows and columns, and attempts conservative type
+conversion. A text column is converted to numeric or date values only when all
+of its non-empty values can be parsed as that type. Missing values are
+reported, not filled.
+
+Duplicate detection is performed after these cleaning and conversion steps.
+Rows are retained unless duplicate removal is explicitly enabled.
+
+The profiler classifies columns as boolean, numeric, date, categorical, or
+text. A text-like column is considered categorical when it has at most 20
+distinct non-empty values and at least one repeated value; otherwise, it
+remains text.
+
+### Explainable insights
+
+Insights use explicit statistical rules rather than machine learning:
 
 | Finding | Rule |
 |---|---|
-| Missing data warning | At least 20% of rows are missing a column value |
-| Dominant category | One value occurs in at least 50% of entries |
-| Imbalanced boolean | At least 80% of values are `True` or at most 20% are `True` |
+| Missing data warning | At least 20% of rows are missing a value in a column |
+| Dominant category | One category occurs in at least 50% of entries |
+| Imbalanced boolean | At least 80% of values are `True`, or at most 20% are `True` |
 | Unusual numeric values | Values outside 1.5 times the interquartile range |
 | Strong correlation | Absolute correlation is at least 0.70 and the dataset has at least 10 rows |
-| Possible identifier | Every row has a unique text value or unique whole-number value |
+| Possible identifier | Every row has a unique text value or whole-number value |
 
-Correlation is descriptive and does not imply causation. Identifier detection
-is heuristic; review the data before drawing conclusions.
+Identifier detection is heuristic. Correlation is descriptive and does not
+show that one variable causes another.
 
 ## Project structure
 
 ```text
 src/dashboard/
-├── application/       # Pipeline orchestration and JSON/CSV export
-├── core/              # Cleaning, profiling, insights, and chart generation
-├── domain/            # Contracts and expected errors
-├── infrastructure/    # CSV file and uploaded-byte loading
-├── interfaces/        # Streamlit app and pure display presenters
-└── cli.py             # Command-line adapter
+├── application/       # Analysis orchestration and export
+├── core/              # Cleaning, profiling, insights, and visualization
+├── domain/            # Data contracts and expected errors
+├── infrastructure/    # CSV loading
+├── interfaces/        # Streamlit app and presentation helpers
+└── cli.py             # Command-line interface
 tests/                 # Unit, integration, and architecture tests
 ```
 
-## Development
+The application service provides the shared analysis pipeline. The CLI and
+Streamlit app are separate interfaces over that service. See
+[ARCHITECTURE.md](ARCHITECTURE.md) for layer boundaries and extension
+guidance.
 
-Run the test suite with:
+## Development and tests
+
+Install the development dependencies if you have not already:
+
+```bash
+python -m pip install -e ".[dev]"
+```
+
+Run the test suite:
 
 ```bash
 python -m pytest
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for layer boundaries and extension
-guidance.
-
 ## Limitations
 
-- CSV files are limited to 50 MB.
+- Input is limited to CSV files up to 50 MB.
 - One tabular dataset is read from each file.
-- Date conversion requires every non-empty value in a candidate column to parse.
-- Identifier detection is heuristic and may misclassify legitimate measurements.
-- Correlation insights require at least 10 rows and do not imply causation.
-- No missing values are imputed, and duplicate rows are not removed by default.
+- Date conversion requires all non-empty values in a candidate column to parse.
+- Duplicate removal is opt-in and does not happen by default.
+- Identifier detection and inferred column types are heuristics; review them
+  before using the results for decisions.
+- No missing values are imputed, and correlations do not imply causation.
