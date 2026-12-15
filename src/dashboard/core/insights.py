@@ -27,7 +27,7 @@ def _plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
-def _identifier_columns(df: pd.DataFrame, summary: DatasetSummary) -> set[str]:
+def identifier_columns(df: pd.DataFrame, summary: DatasetSummary) -> set[str]:
     """Columns where every value is unique: text, or whole-number columns."""
     ids = set()
     if summary.rows < 2:
@@ -166,7 +166,7 @@ def generate_insights(
     df: pd.DataFrame, summary: DatasetSummary, report: CleaningReport
 ) -> list[Insight]:
     """Return every insight, in a sensible reading order."""
-    ids = _identifier_columns(df, summary)
+    ids = identifier_columns(df, summary)
     return (
         _overview(summary)
         + _cleaning(report)

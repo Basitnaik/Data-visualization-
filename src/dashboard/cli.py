@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Sequence
 
 from dashboard.application.service import analyze_file
+from dashboard.core.visualization import build_charts, save_charts
 from dashboard.domain.contracts import AnalysisResult
 from dashboard.domain.errors import DashboardError
 
@@ -28,7 +29,28 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="folder to save the cleaned CSV and the text report",
     )
+    parser.add_argument(
+        "--charts",
+        action="store_true",
+        help="save charts under <output>/charts/",
+    )
+    parser.add_argument(
+        "--rolling-window",
+        type=_parse_rolling_window,
+        metavar="N",
+        help="smooth time-series charts with a rolling mean (at least 2)",
+    )
     return parser
+
+
+def _parse_rolling_window(value: str) -> int:
+    try:
+        window = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be an integer of at least 2") from exc
+    if window < 2:
+        raise argparse.ArgumentTypeError("must be an integer of at least 2")
+    return window
 
 
 def _format_value(value: object) -> str:
@@ -84,7 +106,11 @@ def save_outputs(result: AnalysisResult, folder: Path) -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI and return its process exit code."""
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.charts and args.output is None:
+        parser.error("--charts requires --output")
+
     try:
         result = analyze_file(
             args.csv_path, remove_duplicates=args.remove_duplicates
@@ -98,10 +124,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.output:
         try:
             save_outputs(result, args.output)
+            if args.charts:
+                charts = build_charts(result, rolling_window=args.rolling_window)
+                paths = save_charts(charts, args.output / "charts")
         except OSError as exc:
             print(f"Error: could not save results: {exc}", file=sys.stderr)
             return 1
         print(f"\nSaved cleaned data and report to {args.output}")
+        if args.charts:
+            print(f"Saved {len(paths)} charts to {args.output / 'charts'}")
     return 0
 
 

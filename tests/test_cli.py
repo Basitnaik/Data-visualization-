@@ -37,6 +37,33 @@ def test_cli_output_saves_cleaned_csv_and_report(simple_path, tmp_path, capsys):
     assert "Saved cleaned data and report" in capsys.readouterr().out
 
 
+def test_cli_charts_requires_output(simple_path):
+    with pytest.raises(SystemExit) as exc_info:
+        main([str(simple_path), "--charts"])
+
+    assert exc_info.value.code == 2
+
+
+def test_cli_charts_saves_pngs(simple_path, tmp_path, capsys):
+    output_dir = tmp_path / "results"
+
+    assert main(
+        [str(simple_path), "--output", str(output_dir), "--charts"]
+    ) == 0
+
+    chart_files = list((output_dir / "charts").glob("*.png"))
+    assert chart_files
+    assert all(path.read_bytes().startswith(b"\x89PNG") for path in chart_files)
+    assert f"Saved {len(chart_files)} charts" in capsys.readouterr().out
+
+
+def test_cli_rejects_rolling_window_below_two(simple_path):
+    with pytest.raises(SystemExit) as exc_info:
+        main([str(simple_path), "--rolling-window", "1"])
+
+    assert exc_info.value.code == 2
+
+
 def test_cli_without_arguments_uses_argparse_exit_code_two():
     with pytest.raises(SystemExit) as exc_info:
         main([])
