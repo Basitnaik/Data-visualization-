@@ -1,9 +1,10 @@
 """Tests for the CSV loader."""
 
 import pytest
+import pandas as pd
 
 from dashboard.domain.errors import DashboardError, DataLoadError, EmptyDataError
-from dashboard.infrastructure.csv_loader import load_csv
+from dashboard.infrastructure.csv_loader import load_csv, load_csv_bytes
 
 
 def test_loads_students(students_path):
@@ -50,3 +51,22 @@ def test_non_utf8_file_is_decoded(tmp_path):
     path = tmp_path / "latin.csv"
     path.write_bytes("name,city\nJosé,Srinagar\n".encode("cp1252"))
     assert load_csv(path)["name"].iloc[0] == "José"
+
+
+def test_bytes_and_path_load_to_equal_dataframes(simple_path):
+    from_bytes = load_csv_bytes(simple_path.read_bytes())
+
+    pd.testing.assert_frame_equal(from_bytes, load_csv(simple_path))
+
+
+def test_oversized_csv_bytes_are_rejected(monkeypatch):
+    monkeypatch.setattr("dashboard.infrastructure.csv_loader.MAX_FILE_SIZE_MB", 0)
+
+    with pytest.raises(DataLoadError, match="limit"):
+        load_csv_bytes(b"a\n1\n")
+
+
+def test_cp1252_csv_bytes_are_decoded():
+    data = "name,city\nJosé,Srinagar\n".encode("cp1252")
+
+    assert load_csv_bytes(data)["name"].iloc[0] == "José"
