@@ -54,3 +54,25 @@ def test_cleaned_csv_bytes_are_utf8_without_index():
     data = cleaned_csv_bytes(result)
 
     assert data == "city,reading\nZürich,1.5\n".encode("utf-8")
+
+
+def test_csv_export_sanitizes_formula_like_text_but_not_numeric_values():
+    result = analyze_dataframe(
+        pd.DataFrame(
+            {
+                "text": ["=1+1", "+command", "-text", "@name", "ordinary"],
+                "number": [-1.0, 2.0, 3.0, 4.0, 5.0],
+            }
+        )
+    )
+
+    sanitized = cleaned_csv_bytes(result).decode("utf-8")
+    unsanitized = cleaned_csv_bytes(result, sanitize=False).decode("utf-8")
+
+    assert "'=1+1,-1.0" in sanitized
+    assert "'+command,2.0" in sanitized
+    assert "'-text,3.0" in sanitized
+    assert "'@name,4.0" in sanitized
+    assert "ordinary,5.0" in sanitized
+    assert "'=1+1" not in unsanitized
+    assert "=1+1,-1.0" in unsanitized

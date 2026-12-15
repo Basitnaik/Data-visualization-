@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from dashboard.cli import main
@@ -55,6 +57,24 @@ def test_cli_charts_saves_pngs(simple_path, tmp_path, capsys):
     assert chart_files
     assert all(path.read_bytes().startswith(b"\x89PNG") for path in chart_files)
     assert f"Saved {len(chart_files)} charts" in capsys.readouterr().out
+
+
+def test_cli_json_requires_output(simple_path):
+    with pytest.raises(SystemExit) as exc_info:
+        main([str(simple_path), "--json"])
+
+    assert exc_info.value.code == 2
+
+
+def test_cli_json_option_saves_a_json_safe_report(students_path, tmp_path):
+    output_dir = tmp_path / "json-results"
+
+    assert main([str(students_path), "--output", str(output_dir), "--json"]) == 0
+
+    report = json.loads((output_dir / "report.json").read_text(encoding="utf-8"))
+    assert report["summary"]["rows"] == 7
+    assert report["cleaned"][0]["enrolled_on"] == "2024-08-01T00:00:00"
+    assert report["cleaned"][2]["gpa"] is None
 
 
 def test_cli_rejects_rolling_window_below_two(simple_path):

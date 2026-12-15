@@ -8,5 +8,4 @@ dist/
 .ipynb_checkpoints/
 data/*.csv
 results/
-ARCHITECTURE.md
 follo.md

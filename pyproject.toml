@@ -1,6 +1,6 @@
 [project]
 name = "data-analysis-dashboard"
-version = "0.1.0"
+version = "1.0.0"
 description = "A general-purpose CSV data analysis dashboard"
 requires-python = ">=3.11,<3.13"
 dependencies = [

@@ -2,6 +2,7 @@
 
 import pandas as pd
 
+from dashboard.application.export import cleaned_csv_bytes as _cleaned_csv_bytes
 from dashboard.domain.contracts import AnalysisResult, ColumnProfile, DatasetSummary
 
 
@@ -63,6 +64,6 @@ def profiles_to_frame(summary: DatasetSummary) -> pd.DataFrame:
     )
 
 
-def cleaned_csv_bytes(result: AnalysisResult) -> bytes:
+def cleaned_csv_bytes(result: AnalysisResult, sanitize: bool = True) -> bytes:
     """Serialize cleaned data as UTF-8 CSV without an index."""
-    return result.cleaned.to_csv(index=False).encode("utf-8")
+    return _cleaned_csv_bytes(result, sanitize=sanitize)

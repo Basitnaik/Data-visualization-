@@ -1,11 +1,13 @@
 """Command-line interface: display only, no analysis logic."""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import Sequence
 
 from dashboard.application.service import analyze_file
+from dashboard.application.export import cleaned_csv_bytes, result_to_dict
 from dashboard.core.visualization import build_charts, save_charts
 from dashboard.domain.contracts import AnalysisResult
 from dashboard.domain.errors import DashboardError
@@ -33,6 +35,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--charts",
         action="store_true",
         help="save charts under <output>/charts/",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="save a JSON report in the output folder",
     )
     parser.add_argument(
         "--rolling-window",
@@ -97,19 +104,31 @@ def build_report(result: AnalysisResult) -> str:
     return "\n".join(lines)
 
 
-def save_outputs(result: AnalysisResult, folder: Path) -> None:
-    """Save cleaned data and a text report to a folder."""
+def save_outputs(
+    result: AnalysisResult,
+    folder: Path,
+    sanitize: bool = True,
+    include_json: bool = False,
+) -> None:
+    """Save cleaned data and reports to a folder."""
     folder.mkdir(parents=True, exist_ok=True)
-    result.cleaned.to_csv(folder / "cleaned.csv", index=False)
+    (folder / "cleaned.csv").write_bytes(
+        cleaned_csv_bytes(result, sanitize=sanitize)
+    )
     (folder / "report.txt").write_text(build_report(result), encoding="utf-8")
+    if include_json:
+        (folder / "report.json").write_text(
+            json.dumps(result_to_dict(result), indent=2, allow_nan=False),
+            encoding="utf-8",
+        )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI and return its process exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.charts and args.output is None:
-        parser.error("--charts requires --output")
+    if (args.charts or args.json) and args.output is None:
+        parser.error("--charts and --json require --output")
 
     try:
         result = analyze_file(
@@ -123,7 +142,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.output:
         try:
-            save_outputs(result, args.output)
+            save_outputs(
+                result, args.output, include_json=args.json
+            )
             if args.charts:
                 charts = build_charts(result, rolling_window=args.rolling_window)
                 paths = save_charts(charts, args.output / "charts")

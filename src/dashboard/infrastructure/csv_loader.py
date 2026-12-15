@@ -15,6 +15,24 @@ MAX_FILE_SIZE_MB = 50
 ENCODINGS = ("utf-8-sig", "cp1252", "latin-1")
 
 
+def _delimiter_sniffer_failed(
+    source_factory: Callable[[], str | Path | BytesIO], encoding: str
+) -> bool:
+    source = source_factory()
+    if isinstance(source, BytesIO):
+        sample = source.read(8192)
+    else:
+        with Path(source).open("rb") as file:
+            sample = file.read(8192)
+    try:
+        csv.Sniffer().sniff(sample.decode(encoding))
+    except UnicodeDecodeError:
+        return False
+    except csv.Error:
+        return True
+    return False
+
+
 def _read_with_fallbacks(
     source_factory: Callable[[], str | Path | BytesIO],
 ) -> pd.DataFrame:
@@ -24,6 +42,10 @@ def _read_with_fallbacks(
             df = pd.read_csv(
                 source_factory(), encoding=encoding, sep=None, engine="python"
             )
+            if _delimiter_sniffer_failed(source_factory, encoding):
+                df = pd.read_csv(
+                    source_factory(), encoding=encoding, sep=",", engine="python"
+                )
             break
         except UnicodeDecodeError:
             continue

@@ -1,5 +1,7 @@
 """Tests for the CSV loader."""
 
+from unittest.mock import Mock
+
 import pytest
 import pandas as pd
 
@@ -70,3 +72,44 @@ def test_cp1252_csv_bytes_are_decoded():
     data = "name,city\nJosé,Srinagar\n".encode("cp1252")
 
     assert load_csv_bytes(data)["name"].iloc[0] == "José"
+
+
+def test_utf8_bom_is_removed_from_first_column_name(tmp_path):
+    path = tmp_path / "bom.csv"
+    path.write_bytes("\ufeffname,value\nAda,1\n".encode("utf-8"))
+
+    assert load_csv(path).columns.tolist() == ["name", "value"]
+
+
+def test_single_column_csv_loads_without_sniffing_a_false_separator(tmp_path):
+    path = tmp_path / "single.csv"
+    path.write_text("value\n1\n2\n3\n", encoding="utf-8")
+
+    frame = load_csv(path)
+
+    assert frame.shape == (3, 1)
+    assert frame["value"].tolist() == [1, 2, 3]
+
+
+def test_file_exactly_at_size_limit_is_accepted_but_one_byte_over_is_rejected(
+    tmp_path, monkeypatch
+):
+    from dashboard.infrastructure import csv_loader
+
+    path = tmp_path / "boundary.csv"
+    path.write_bytes(b"value\n1\n")
+    limit_bytes = int(csv_loader.MAX_FILE_SIZE_MB * 1024 * 1024)
+    with path.open("r+b") as file:
+        file.truncate(limit_bytes)
+    monkeypatch.setattr(
+        csv_loader,
+        "_read_with_fallbacks",
+        Mock(return_value=pd.DataFrame({"value": [1]})),
+    )
+
+    assert load_csv(path).shape == (1, 1)
+
+    with path.open("ab") as file:
+        file.write(b" ")
+    with pytest.raises(DataLoadError, match="limit"):
+        load_csv(path)
