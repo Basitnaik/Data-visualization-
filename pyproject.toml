@@ -14,6 +14,9 @@ dependencies = [
 dev = ["pytest"]
 web = ["streamlit"]
 
+[project.scripts]
+data-dashboard = "dashboard.cli:main"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

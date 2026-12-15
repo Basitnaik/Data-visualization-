@@ -53,3 +53,13 @@ class Insight:
 
     level: str  # "info" or "warning"
     text: str
+
+
+@dataclass
+class AnalysisResult:
+    """Everything the pipeline produces for one dataset."""
+
+    cleaned: pd.DataFrame
+    cleaning: CleaningReport
+    summary: DatasetSummary
+    insights: list[Insight]

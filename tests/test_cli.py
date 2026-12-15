@@ -1,0 +1,44 @@
+import pytest
+
+from dashboard.cli import main
+
+
+def test_cli_success_prints_report(simple_path, capsys):
+    assert main([str(simple_path)]) == 0
+
+    output = capsys.readouterr().out
+    assert "DATA QUALITY" in output
+    assert "INSIGHTS" in output
+
+
+def test_cli_missing_file_returns_one_and_prints_error(tmp_path, capsys):
+    assert main([str(tmp_path / "missing.csv")]) == 1
+
+    assert "File not found" in capsys.readouterr().err
+
+
+def test_cli_duplicate_option_changes_report(students_path, capsys):
+    assert main([str(students_path)]) == 0
+    default_report = capsys.readouterr().out
+    assert "1 found, 0 removed" in default_report
+
+    assert main([str(students_path), "--remove-duplicates"]) == 0
+    deduplicated_report = capsys.readouterr().out
+    assert "1 found, 1 removed" in deduplicated_report
+
+
+def test_cli_output_saves_cleaned_csv_and_report(simple_path, tmp_path, capsys):
+    output_dir = tmp_path / "results"
+
+    assert main([str(simple_path), "--output", str(output_dir)]) == 0
+
+    assert (output_dir / "cleaned.csv").is_file()
+    assert (output_dir / "report.txt").is_file()
+    assert "Saved cleaned data and report" in capsys.readouterr().out
+
+
+def test_cli_without_arguments_uses_argparse_exit_code_two():
+    with pytest.raises(SystemExit) as exc_info:
+        main([])
+
+    assert exc_info.value.code == 2
