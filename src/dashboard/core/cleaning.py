@@ -2,9 +2,6 @@
 
 import re
 import warnings
-from collections.abc import Iterable
-from typing import Any
-
 import pandas as pd
 from pandas.api import types as pdt
 
@@ -12,29 +9,21 @@ from dashboard.domain.contracts import CleaningReport
 from dashboard.domain.errors import EmptyDataError
 
 
-def _normalize_names(columns: Iterable[object]) -> list[str]:
-    """Normalize column labels and ensure every resulting name is unique."""
+def _normalize_names(columns) -> list[str]:
+    """strip spaces, lowercase, spaces -> underscores, make names unique."""
     used: set[str] = set()
-    result: list[str] = []
+    result = []
     for i, col in enumerate(columns):
         base = re.sub(r"\s+", "_", str(col).strip()).lower()
         if not base or base.startswith("unnamed:"):
             base = f"column_{i + 1}"
-        name = base
-        suffix = 2
-        while name in used:
-            name = f"{base}_{suffix}"
-            suffix += 1
+        name, n = base, 1
+        while name in used:  # keep going until the name is really unused
+            n += 1
+            name = f"{base}_{n}"
         used.add(name)
         result.append(name)
     return result
-
-
-def _trim_text(value: Any) -> Any:
-    if isinstance(value, str):
-        value = value.strip()
-        return value if value else pd.NA
-    return value
 
 
 def _is_text(series: pd.Series) -> bool:
@@ -44,30 +33,29 @@ def _is_text(series: pd.Series) -> bool:
         or pdt.is_datetime64_any_dtype(series)
     )
 
+def _trim(value):
+    """Strip spaces from text; blank text becomes missing; other values stay as they are."""
+    if isinstance(value, str):
+        value = value.strip()
+        return value if value else None
+    return value
 
 def clean_data(
-    df: pd.DataFrame, *, remove_duplicates: bool = False
+    df: pd.DataFrame, remove_duplicates: bool = False
 ) -> tuple[pd.DataFrame, CleaningReport]:
-    """Return (cleaned DataFrame, report) without modifying the input.
-
-    Exact duplicate rows are reported but kept unless explicitly requested.
-    """
+    """Return (cleaned DataFrame, report). The input is not modified."""
     rows_before, columns_before = df.shape
     df = df.copy()
 
     # 1. Tidy column names
     old_names = list(df.columns)
     df.columns = _normalize_names(old_names)
-    renamed = [
-        (str(old), new)
-        for old, new in zip(old_names, df.columns)
-        if str(old) != new
-    ]
+    renamed = {o: n for o, n in zip(old_names, df.columns) if str(o) != n}
 
     # 2. Trim whitespace in text cells; blank strings become missing
     for col in df.columns:
         if _is_text(df[col]):
-            df[col] = df[col].map(_trim_text)
+            df[col] = df[col].map(_trim)
 
     # 3. Drop columns and rows that are completely empty
     empty_cols = [c for c in df.columns if df[c].isna().all()]

@@ -31,17 +31,10 @@ def detect_kind(series: pd.Series) -> str:
 
 
 def _numeric_stats(s: pd.Series) -> dict:
-    if s.empty:
-        return {
-            "sum": None,
-            "mean": None,
-            "median": None,
-            "std": None,
-            "min": None,
-            "max": None,
-            "q1": None,
-            "q3": None,
-        }
+    if s.empty:  # no data: report "unknown", not a fake 0
+        return dict.fromkeys(
+            ["sum", "mean", "median", "std", "min", "max", "q1", "q3"], None
+        )
     return {
         "sum": _number(s.sum()),
         "mean": _number(s.mean()),

@@ -47,3 +47,9 @@ class DatasetSummary:
     columns: int
     profiles: list[ColumnProfile]
     correlation: pd.DataFrame | None = None  # numeric columns only
+@dataclass
+class Insight:
+    """One plain-language finding."""
+
+    level: str  # "info" or "warning"
+    text: str
