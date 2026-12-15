@@ -14,4 +14,4 @@ def students_path():
 
 @pytest.fixture
 def simple_path():
-    return FIXTURES / "simple.csv"
+    return FIXTURES / "sample.csv"

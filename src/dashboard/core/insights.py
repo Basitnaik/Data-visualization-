@@ -54,6 +54,13 @@ def _cleaning(report: CleaningReport) -> list[Insight]:
     if report.duplicate_rows_removed:
         n = report.duplicate_rows_removed
         out.append(Insight("info", f"Removed {_plural(n, 'duplicate row')}."))
+    elif report.duplicate_rows_found:
+        n = report.duplicate_rows_found
+        out.append(Insight(
+            "warning",
+            f"Found {_plural(n, 'duplicate row')} but kept them; "
+            "duplicates can inflate totals and counts.",
+        ))
     if report.empty_rows_removed:
         n = report.empty_rows_removed
         out.append(Insight("info", f"Removed {_plural(n, 'empty row')}."))
@@ -86,6 +93,8 @@ def _missing(summary: DatasetSummary) -> list[Insight]:
 def _columns(df: pd.DataFrame, summary: DatasetSummary, ids: set[str]) -> list[Insight]:
     out = []
     for p in summary.profiles:
+        if p.count==0:# nothing to say about a column with no values
+            continue
         if p.name in ids:
             out.append(Insight(
                 "info",
