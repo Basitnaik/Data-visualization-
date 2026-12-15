@@ -71,5 +71,5 @@ class Chart:
     """A rendered chart and its display metadata."""
 
     title: str
-    kind: str  # "histogram", "bar", "line", "area", "pie", "donut", "heatmap"
+    kind: str  # "histogram", "bar", "line", "heatmap"
     figure: Figure

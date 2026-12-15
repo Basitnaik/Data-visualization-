@@ -6,7 +6,6 @@ from dashboard.application.service import analyze_dataframe
 from dashboard.core.visualization import (
     MAX_CHARTS,
     build_charts,
-    build_custom_chart,
     save_charts,
 )
 
@@ -141,85 +140,6 @@ def test_rolling_window_adds_a_second_line():
     line_chart = next(chart for chart in charts if chart.kind == "line")
 
     assert len(line_chart.figure.axes[0].lines) == 2
-
-
-@pytest.mark.parametrize(
-    ("chart_type", "expected_kind"),
-    [("pie", "pie"), ("donut", "donut"), ("bar", "bar")],
-)
-def test_custom_categorical_charts(chart_type, expected_kind):
-    result = analyze_dataframe(
-        pd.DataFrame({"group": ["north", "south", "north", "west"]})
-    )
-
-    chart = build_custom_chart(result, chart_type, x_column="group")
-
-    assert chart is not None
-    assert chart.kind == expected_kind
-
-
-def test_custom_pie_groups_categories_beyond_top_n_as_other():
-    result = analyze_dataframe(
-        pd.DataFrame({"group": [f"group_{index}" for index in range(12)]})
-    )
-
-    chart = build_custom_chart(result, "pie", x_column="group")
-
-    assert chart is not None
-    legend = chart.figure.axes[0].get_legend()
-    assert legend is not None
-    assert any(
-        label.get_text().startswith("Other -")
-        for label in legend.get_texts()
-    )
-    wedges = chart.figure.axes[0].patches
-    assert sum(wedge.theta2 - wedge.theta1 for wedge in wedges) == pytest.approx(
-        360
-    )
-
-
-def test_custom_pie_puts_category_names_in_a_readable_legend():
-    emails = ["main@example.com"] * 90 + [
-        f"user_{index}_with_a_long_name@example.net" for index in range(10)
-    ]
-    result = analyze_dataframe(pd.DataFrame({"email": emails}))
-
-    chart = build_custom_chart(result, "pie", x_column="email")
-
-    assert chart is not None
-    axes = chart.figure.axes[0]
-    legend = axes.get_legend()
-    assert legend is not None
-    legend_labels = [label.get_text() for label in legend.get_texts()]
-    assert any("main@example.com - 90.0%" in label for label in legend_labels)
-    assert any(label.startswith("Other - 2.0%") for label in legend_labels)
-    assert all(
-        "main@example.com" not in label.get_text() for label in axes.texts
-    )
-
-
-@pytest.mark.parametrize("chart_type", ["line", "area"])
-def test_custom_time_series_charts(chart_type):
-    result = analyze_dataframe(
-        pd.DataFrame(
-            {
-                "when": pd.date_range("2025-01-01", periods=4),
-                "value": [1.0, 3.0, 2.0, 4.0],
-            }
-        )
-    )
-
-    chart = build_custom_chart(
-        result,
-        chart_type,
-        x_column="when",
-        y_column="value",
-        rolling_window=2,
-    )
-
-    assert chart is not None
-    assert chart.kind == chart_type
-    assert len(chart.figure.axes[0].lines) == 2
 
 
 def test_save_charts_creates_png_files(tmp_path):
